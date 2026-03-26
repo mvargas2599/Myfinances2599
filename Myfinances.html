@@ -13,6 +13,7 @@
             --apple-card: #ffffff;
             --apple-gray: #8e8e93;
             --apple-light-gray: #e5e5ea;
+            --apple-orange: #ff9500;
         }
 
         body {
@@ -32,7 +33,7 @@
             padding-top: 10px; 
         }
         h1 { font-size: 34px; font-weight: 700; margin: 0; }
-        .date-sub { color: var(--apple-gray); font-size: 15px; font-weight: 600; text-transform: uppercase; }
+        .date-sub { color: var(--apple-gray); font-size: 40px; font-weight: 600; text-transform: uppercase; }
 
         .summary-container {
             display: grid;
@@ -76,8 +77,21 @@
 
         .item-main { display: flex; flex-direction: column; flex-grow: 1; cursor: pointer; }
         .item-name { font-weight: 600; font-size: 17px; }
-        .item-date { font-size: 13px; color: var(--apple-gray); }
         
+        /* Countdown Styling */
+        .item-meta { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+        .item-date { font-size: 13px; color: var(--apple-gray); }
+        .countdown { 
+            font-size: 11px; 
+            font-weight: 700; 
+            padding: 2px 6px; 
+            border-radius: 6px;
+            background: var(--apple-light-gray);
+            color: var(--apple-gray);
+        }
+        .due-soon { background: #fff2cc; color: var(--apple-orange); }
+        .overdue { background: #ffe5e5; color: var(--apple-red); }
+
         .item-right { display: flex; align-items: center; gap: 12px; }
         .item-amount { font-weight: 700; font-size: 16px; }
 
@@ -95,14 +109,7 @@
             cursor: pointer;
         }
 
-        .reset-link {
-            font-size: 12px;
-            color: var(--apple-gray);
-            text-decoration: none;
-            background: none;
-            border: none;
-            cursor: pointer;
-        }
+        .reset-link { font-size: 12px; color: var(--apple-gray); background: none; border: none; cursor: pointer; }
 
         .bottom-bar {
             position: fixed;
@@ -166,7 +173,7 @@
 
     <div class="bottom-bar">
         <div class="remaining-info">
-            <div class="remaining-label">Remaining</div>
+            <div class="remaining-label">Remaining Balance</div>
             <div id="remainingBalance" class="remaining-value">$0</div>
         </div>
         <button class="add-btn" onclick="addExpense()">+</button>
@@ -209,27 +216,39 @@
         }
 
         function addExpense() {
-            const name = prompt("Bill Name (e.g. Rent):");
+            const name = prompt("Bill Name:");
             if (!name) return;
-            
             const amt = prompt("Amount:");
             if (amt === null || isNaN(parseFloat(amt))) return;
 
-            // NEW: Prompt for custom date
-            const todayStr = now.toLocaleDateString(undefined, {month: 'short', day: '2-digit'});
-            let customDate = prompt("Date (e.g. Mar 01):", todayStr);
-            
-            // Default to today if they leave it blank
-            if (!customDate) customDate = todayStr;
+            const dueDay = prompt("What day of the month is it due? (1-31):", now.getDate());
+            if (dueDay === null || isNaN(parseInt(dueDay))) return;
 
             expenses.push({
                 id: Date.now(),
                 name: name,
                 amount: parseFloat(amt),
-                date: customDate,
+                dueDay: parseInt(dueDay),
                 paid: false
             });
             save();
+        }
+
+        function getCountdown(day) {
+            const today = new Date();
+            let target = new Date(today.getFullYear(), today.getMonth(), day);
+            
+            // If the day already passed this month, look at next month
+            if (today.getDate() > day) {
+                target = new Date(today.getFullYear(), today.getMonth() + 1, day);
+            }
+
+            const diffTime = target - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            if (diffDays === 0) return "DUE TODAY";
+            if (diffDays === 1) return "DUE TOMORROW";
+            return `${diffDays} DAYS LEFT`;
         }
 
         function deleteExpense(id, event) {
@@ -249,7 +268,7 @@
         }
 
         function fullReset() {
-            if (confirm("This will delete all your data. Are you sure?")) {
+            if (confirm("Delete all data?")) {
                 localStorage.clear();
                 location.reload();
             }
@@ -260,14 +279,24 @@
             let totalExp = 0;
             list.innerHTML = '';
             
+            // Sort by due day
+            expenses.sort((a,b) => a.dueDay - b.dueDay);
+
             expenses.forEach(exp => {
                 totalExp += exp.amount;
                 const div = document.createElement('div');
                 div.className = `expense-item ${exp.paid ? 'paid' : ''}`;
+                
+                const countdownText = exp.paid ? "PAID" : getCountdown(exp.dueDay);
+                const isSoon = !exp.paid && (countdownText.includes("TODAY") || parseInt(countdownText) <= 3);
+
                 div.innerHTML = `
                     <div class="item-main" onclick="togglePaid(${exp.id})">
                         <span class="item-name">${exp.name}</span>
-                        <span class="item-date">${exp.date}</span>
+                        <div class="item-meta">
+                            <span class="item-date">Day ${exp.dueDay}</span>
+                            <span class="countdown ${isSoon ? 'due-soon' : ''}">${countdownText}</span>
+                        </div>
                     </div>
                     <div class="item-right">
                         <span class="item-amount" style="color: ${exp.paid ? 'var(--apple-green)' : 'var(--apple-red)'}">
