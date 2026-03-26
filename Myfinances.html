@@ -104,7 +104,6 @@
             cursor: pointer;
         }
 
-        /* Fixed Bottom Remaining Bar */
         .bottom-bar {
             position: fixed;
             bottom: 0;
@@ -146,7 +145,7 @@
     <header>
         <div>
             <div id="currentDate" class="date-sub">Loading...</div>
-            <h1>My Hidden Valley Income</h1>
+            <h1>Wallet</h1>
         </div>
         <button class="reset-link" onclick="fullReset()">Reset All</button>
     </header>
@@ -162,7 +161,7 @@
         </div>
     </div>
 
-    <div class="list-header">Expenses</div>
+    <div class="list-header">Transactions</div>
     <div id="expenseList"></div>
 
     <div class="bottom-bar">
@@ -174,7 +173,6 @@
     </div>
 
     <script>
-        // Load data safely
         let income = parseFloat(localStorage.getItem('income')) || 0;
         let expenses = [];
         try {
@@ -183,7 +181,6 @@
             expenses = [];
         }
 
-        // Check for month reset
         const now = new Date();
         const currentMonth = now.getMonth();
         const lastMonth = localStorage.getItem('lastMonth');
@@ -194,7 +191,6 @@
         }
         localStorage.setItem('lastMonth', currentMonth);
 
-        // Header Date
         const options = { weekday: 'long', month: 'long', day: 'numeric' };
         document.getElementById('currentDate').innerText = now.toLocaleDateString(undefined, options);
 
@@ -213,19 +209,27 @@
         }
 
         function addExpense() {
-            const name = prompt("Bill Name:");
+            const name = prompt("Bill Name (e.g. Rent):");
             if (!name) return;
+            
             const amt = prompt("Amount:");
-            if (amt !== null && !isNaN(parseFloat(amt))) {
-                expenses.push({
-                    id: Date.now(),
-                    name: name,
-                    amount: parseFloat(amt),
-                    date: now.toLocaleDateString(undefined, {month: 'short', day: '2-digit'}),
-                    paid: false
-                });
-                save();
-            }
+            if (amt === null || isNaN(parseFloat(amt))) return;
+
+            // NEW: Prompt for custom date
+            const todayStr = now.toLocaleDateString(undefined, {month: 'short', day: '2-digit'});
+            let customDate = prompt("Date (e.g. Mar 01):", todayStr);
+            
+            // Default to today if they leave it blank
+            if (!customDate) customDate = todayStr;
+
+            expenses.push({
+                id: Date.now(),
+                name: name,
+                amount: parseFloat(amt),
+                date: customDate,
+                paid: false
+            });
+            save();
         }
 
         function deleteExpense(id, event) {
