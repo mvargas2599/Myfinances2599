@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wallet Tracker</title>
+    <style>
+        :root {
+            --apple-red: #ff3b30;
+            --apple-green: #34c759;
+            --apple-blue: #007aff;
+            --apple-bg: #f2f2f7;
+            --apple-card: #ffffff;
+            --apple-gray: #8e8e93;
+            --apple-light-gray: #e5e5ea;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--apple-bg);
+            margin: 0;
+            padding: 20px;
+            color: #000;
+            padding-bottom: 180px;
+        }
+
+        header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-start;
+            margin-bottom: 25px; 
+            padding-top: 10px; 
+        }
+        h1 { font-size: 34px; font-weight: 700; margin: 0; }
+        .date-sub { color: var(--apple-gray); font-size: 15px; font-weight: 600; text-transform: uppercase; }
+
+        .summary-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--apple-card);
+            padding: 18px 12px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+        
+        .card.clickable { cursor: pointer; }
+        .card.clickable:active { opacity: 0.7; }
+
+        .card-label { font-size: 12px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; }
+        .card-value { font-size: 20px; font-weight: 700; }
+        
+        .income .card-label { color: var(--apple-green); }
+        .expense .card-label { color: var(--apple-red); }
+
+        .list-header { font-size: 22px; font-weight: 700; margin-bottom: 15px; padding-left: 5px; }
+
+        .expense-item {
+            background: var(--apple-card);
+            margin-bottom: 12px;
+            padding: 16px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 6px solid var(--apple-red);
+            transition: all 0.2s ease;
+        }
+
+        .expense-item.paid { border-left-color: var(--apple-green); }
+
+        .item-main { display: flex; flex-direction: column; flex-grow: 1; cursor: pointer; }
+        .item-name { font-weight: 600; font-size: 17px; }
+        .item-date { font-size: 13px; color: var(--apple-gray); }
+        
+        .item-right { display: flex; align-items: center; gap: 12px; }
+        .item-amount { font-weight: 700; font-size: 16px; }
+
+        .delete-btn {
+            background: var(--apple-light-gray);
+            color: var(--apple-red);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            border: none;
+            cursor: pointer;
+        }
+
+        .reset-link {
+            font-size: 12px;
+            color: var(--apple-gray);
+            text-decoration: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        /* Fixed Bottom Remaining Bar */
+        .bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 20px 25px 40px 25px;
+            border-top: 1px solid rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .remaining-info { display: flex; flex-direction: column; }
+        .remaining-label { font-size: 13px; font-weight: 700; color: var(--apple-gray); text-transform: uppercase; }
+        .remaining-value { font-size: 28px; font-weight: 800; }
+
+        .add-btn {
+            width: 56px;
+            height: 56px;
+            background: var(--apple-blue);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            box-shadow: 0 4px 12px rgba(0,122,255,0.3);
+            border: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <div id="currentDate" class="date-sub">Loading...</div>
+            <h1>My Hidden Valley Income</h1>
+        </div>
+        <button class="reset-link" onclick="fullReset()">Reset All</button>
+    </header>
+
+    <div class="summary-container">
+        <div class="card income clickable" onclick="editIncome()">
+            <div class="card-label">Income</div>
+            <div id="incomeValue" class="card-value">$0</div>
+        </div>
+        <div class="card expense">
+            <div class="card-label">Bills</div>
+            <div id="totalExpenses" class="card-value">$0</div>
+        </div>
+    </div>
+
+    <div class="list-header">Expenses</div>
+    <div id="expenseList"></div>
+
+    <div class="bottom-bar">
+        <div class="remaining-info">
+            <div class="remaining-label">Remaining</div>
+            <div id="remainingBalance" class="remaining-value">$0</div>
+        </div>
+        <button class="add-btn" onclick="addExpense()">+</button>
+    </div>
+
+    <script>
+        // Load data safely
+        let income = parseFloat(localStorage.getItem('income')) || 0;
+        let expenses = [];
+        try {
+            expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+        } catch(e) {
+            expenses = [];
+        }
+
+        // Check for month reset
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const lastMonth = localStorage.getItem('lastMonth');
+
+        if (lastMonth !== null && lastMonth != currentMonth) {
+            expenses.forEach(e => e.paid = false);
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+        }
+        localStorage.setItem('lastMonth', currentMonth);
+
+        // Header Date
+        const options = { weekday: 'long', month: 'long', day: 'numeric' };
+        document.getElementById('currentDate').innerText = now.toLocaleDateString(undefined, options);
+
+        function save() {
+            localStorage.setItem('income', income);
+            localStorage.setItem('expenses', JSON.stringify(expenses));
+            render();
+        }
+
+        function editIncome() {
+            const val = prompt("Enter Monthly Income:", income);
+            if (val !== null && !isNaN(parseFloat(val))) {
+                income = parseFloat(val);
+                save();
+            }
+        }
+
+        function addExpense() {
+            const name = prompt("Bill Name:");
+            if (!name) return;
+            const amt = prompt("Amount:");
+            if (amt !== null && !isNaN(parseFloat(amt))) {
+                expenses.push({
+                    id: Date.now(),
+                    name: name,
+                    amount: parseFloat(amt),
+                    date: now.toLocaleDateString(undefined, {month: 'short', day: '2-digit'}),
+                    paid: false
+                });
+                save();
+            }
+        }
+
+        function deleteExpense(id, event) {
+            event.stopPropagation();
+            if (confirm("Delete this expense?")) {
+                expenses = expenses.filter(e => e.id !== id);
+                save();
+            }
+        }
+
+        function togglePaid(id) {
+            const idx = expenses.findIndex(e => e.id === id);
+            if (idx !== -1) {
+                expenses[idx].paid = !expenses[idx].paid;
+                save();
+            }
+        }
+
+        function fullReset() {
+            if (confirm("This will delete all your data. Are you sure?")) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        function render() {
+            const list = document.getElementById('expenseList');
+            let totalExp = 0;
+            list.innerHTML = '';
+            
+            expenses.forEach(exp => {
+                totalExp += exp.amount;
+                const div = document.createElement('div');
+                div.className = `expense-item ${exp.paid ? 'paid' : ''}`;
+                div.innerHTML = `
+                    <div class="item-main" onclick="togglePaid(${exp.id})">
+                        <span class="item-name">${exp.name}</span>
+                        <span class="item-date">${exp.date}</span>
+                    </div>
+                    <div class="item-right">
+                        <span class="item-amount" style="color: ${exp.paid ? 'var(--apple-green)' : 'var(--apple-red)'}">
+                            $${exp.amount.toLocaleString(undefined, {minimumFractionDigits: 2})}
+                        </span>
+                        <button class="delete-btn" onclick="deleteExpense(${exp.id}, event)">×</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+
+            const remaining = income - totalExp;
+            document.getElementById('incomeValue').innerText = `$${income.toLocaleString()}`;
+            document.getElementById('totalExpenses').innerText = `$${totalExp.toLocaleString()}`;
+            const balEl = document.getElementById('remainingBalance');
+            balEl.innerText = `$${remaining.toLocaleString()}`;
+            balEl.style.color = remaining >= 0 ? 'var(--apple-blue)' : 'var(--apple-red)';
+        }
+
+        render();
+    </script>
+</body>
+</html>
